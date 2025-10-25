@@ -1,0 +1,3 @@
+"_id","aadhar_file","pan_file","data","time","diff"
+"1","aadhar_1.jpg","pan_1.png","{""valid"":true,""message"":""Valid"",""name"":""TANISHQ SANGWAN"",""dob"":""07/07/2006"",""aadhar_number"":""1111 1111 1111"",""pan_number"":""ABCDE3343E"",""father_name"":""SUMINDER SANGWAN""}","1761389388510","1"
+"2","aadhar_1.jpg","aadhar_1.jpg","{""valid"":false,""message"":""PAN Card likely frad or illegible."",""name"":null,""dob"":null,""aadhar_number"":null,""pan_number"":null,""father_name"":null}","1761389388510","1"

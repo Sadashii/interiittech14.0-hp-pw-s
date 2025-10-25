@@ -2,6 +2,12 @@ import easyocr
 import string
 from fuzzysearch import find_near_matches
 import re
+import pathway as pw
+
+class UploadedDocuments(pw.Schema):
+    _id: int
+    aadhar_file: str
+    pan_file: str
 
 reader = easyocr.Reader(['en', 'hi'])
 
@@ -96,7 +102,6 @@ def verify_and_extract_pan(content):
     details['father_name'] = content[fathers_name_match[0].end:dob_match[0].start].strip()
 
 
-
     dob_mp = re.search(r"\d{2}[/|]{1,2}\d{2}[/|]{1,2}\d{4}", content[dob_match[0].end:])
     if dob_mp == None: return [False, {}]
     details['dob'] = dob_mp.group(0).strip().replace("|", "/").replace("//", "/")
@@ -111,27 +116,56 @@ def crossreference(aadhar, pan):
 
     return True
 
-
-
-
-if __name__ == "__main__":
-    aadhar_content = readdocument("aadhar_1.jpg").strip()
+@pw.udf
+def verify_documents(_id, aadhar_file, pan_file):
+    aadhar_content = readdocument(aadhar_file).strip()
     aadhar_details = verify_and_extract_aadhar(aadhar_content)
 
-    pan_content = readdocument("pan_1.png").strip()
+    pan_content = readdocument(pan_file).strip()
     pan_details = verify_and_extract_pan(pan_content)
 
-    print(aadhar_details)
-    print(pan_details)
+    message = None
 
     if (aadhar_details[0] == False):
-        print("Aadhar card likely fraud or illegible.")
+        message = "Aadhar card likely fraud or illegible."
     elif (pan_details[0] == False):
-        print("PAN Card likely frad or illegible.")
+        message = "PAN Card likely frad or illegible."
     else:
         same = crossreference(aadhar_details[1], pan_details[1])
 
         if (same):
+            message = "Valid."
             print("Aadhar and pan belong to same person.")
+
+            return {
+                    "valid": True, 
+                    "message": "Valid",
+                    "name": aadhar_details[1]['name'], 
+                    "dob": aadhar_details[1]['dob'], 
+                    "aadhar_number": aadhar_details[1]['aadhar_number'], 
+                    "pan_number": pan_details[1]['pan_number'], 
+                    "father_name": pan_details[1]['father_name']
+                }
         else:
-            print("Unable to match aadhar and pan to same person")
+            message = "Unable to match aadhar and pan to same person"
+
+
+    return {
+        "valid": False, 
+        "message": message,
+        "name": None,
+        "dob": None,
+        "aadhar_number": None,
+        "pan_number": None,
+        "father_name": None
+    }
+
+
+if __name__ == "__main__":
+    uploaded = pw.io.csv.read("./app/uploads.csv", schema=UploadedDocuments, mode="static")
+
+    result = uploaded.with_columns(data=verify_documents(pw.this._id, pw.this.aadhar_file, pw.this.pan_file))
+
+    pw.io.csv.write(result, "./app/results.csv")
+
+    pw.run()
